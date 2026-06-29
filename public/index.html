@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bingo Card Assigner</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f5;
+      color: #222;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: white;
+      padding: 1.25rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    header h1 { font-size: 1.3rem; font-weight: 600; }
+
+    .stats-bar {
+      background: white;
+      border-bottom: 1px solid #e0e0e0;
+      padding: 1rem 2rem;
+      display: flex;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #888;
+    }
+
+    .stat-value.green { color: #16a34a; }
+    .stat-value.blue { color: #2563eb; }
+    .stat-value.orange { color: #d97706; }
+    .stat-value.purple { color: #7c3aed; }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 1.5rem 2rem;
+    }
+
+    .actions {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 200px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+
+    button {
+      padding: 0.5rem 1rem;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    button:hover { opacity: 0.85; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary { background: #1a1a2e; color: white; }
+    .btn-success { background: #16a34a; color: white; }
+    .btn-ghost { background: transparent; color: #555; border: 1px solid #d1d5db; }
+    .btn-danger { background: #dc2626; color: white; }
+    .btn-small { padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+
+    .filter-tabs {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .filter-tab {
+      padding: 0.35rem 0.85rem;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1px solid #d1d5db;
+      background: white;
+      color: #555;
+      transition: all 0.15s;
+    }
+
+    .filter-tab.active {
+      background: #1a1a2e;
+      color: white;
+      border-color: #1a1a2e;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+
+    thead th {
+      background: #f9fafb;
+      padding: 0.75rem 1rem;
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    tbody tr { border-bottom: 1px solid #f3f4f6; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #fafafa; }
+
+    td {
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      vertical-align: middle;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    .badge-assigned { background: #fef3c7; color: #92400e; }
+    .badge-checked_in { background: #d1fae5; color: #065f46; }
+    .badge-walkin { background: #e0e7ff; color: #3730a3; }
+    .badge-csv { background: #fce7f3; color: #9d174d; }
+    .badge-sent { background: #ede9fe; color: #5b21b6; }
+
+    .template-editor {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+
+    .template-editor-full { grid-column: 1 / -1; }
+
+    .template-textarea {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .template-textarea:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+
+    .preview-frame {
+      width: 100%;
+      height: 100%;
+      min-height: 220px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: white;
+    }
+
+    .preview-plain {
+      width: 100%;
+      height: 100%;
+      min-height: 220px;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      background: #f9fafb;
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      overflow-y: auto;
+      color: #374151;
+    }
+
+    .mode-tabs { display: flex; gap: 0.5rem; margin: 0.75rem 0 0.5rem; }
+
+    .hint { font-size: 0.75rem; color: #6b7280; margin-bottom: 0.75rem; }
+    .hint code { background: #f3f4f6; padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.75rem; }
+
+    .send-list {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      margin: 0.75rem 0;
+      font-size: 0.8rem;
+    }
+
+    .send-list-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    .send-list-row:last-child { border-bottom: none; }
+    .send-list-row:nth-child(odd) { background: #fafafa; }
+    .send-list-name { font-weight: 500; }
+    .send-list-email { color: #6b7280; }
+
+    .card-link {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .card-link:hover { text-decoration: underline; }
+
+    .td-actions { display: flex; gap: 0.4rem; align-items: center; }
+
+    .inline-edit {
+      display: none;
+      gap: 0.4rem;
+      align-items: center;
+    }
+
+    .inline-edit input {
+      padding: 0.25rem 0.5rem;
+      border: 1px solid #d1d5db;
+      border-radius: 4px;
+      font-size: 0.875rem;
+      width: 200px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: #9ca3af;
+    }
+
+    .empty-state p { margin-top: 0.5rem; font-size: 0.875rem; }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: white;
+      border-radius: 10px;
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+
+    .modal h2 { font-size: 1.1rem; margin-bottom: 1rem; }
+
+    .form-group { margin-bottom: 1rem; }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      margin-bottom: 0.35rem;
+      color: #374151;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+
+    .form-hint { font-size: 0.75rem; color: #9ca3af; margin-top: 0.3rem; }
+
+    .modal-actions { display: flex; gap: 0.75rem; justify-content: flex-end; margin-top: 1.25rem; }
+
+    .toast {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      padding: 0.75rem 1.25rem;
+      border-radius: 8px;
+      color: white;
+      font-size: 0.875rem;
+      font-weight: 500;
+      z-index: 200;
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all 0.25s;
+      pointer-events: none;
+    }
+
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { background: #16a34a; }
+    .toast.error { background: #dc2626; }
+    .toast.info { background: #2563eb; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎱 Bingo Card Assigner</h1>
+</header>
+
+<div class="stats-bar">
+  <div class="stat">
+    <span class="stat-value" id="stat-assigned">—</span>
+    <span class="stat-label">Assigned</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value green" id="stat-checkedin">—</span>
+    <span class="stat-label">Checked In</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value purple" id="stat-sent">—</span>
+    <span class="stat-label">Emails Sent</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value blue" id="stat-remaining">—</span>
+    <span class="stat-label">Cards Remaining</span>
+  </div>
+  <div class="stat">
+    <span class="stat-value orange" id="stat-total">—</span>
+    <span class="stat-label">Total Cards</span>
+  </div>
+</div>
+
+<main>
+  <div class="actions">
+    <input class="search-input" type="text" id="search" placeholder="Search by name or email…" oninput="renderTable()" />
+    <label class="btn-ghost" style="cursor:pointer; padding: 0.5rem 1rem; border: 1px solid #d1d5db; border-radius: 6px; font-size: 0.875rem; font-weight: 500;">
+      Import CSV
+      <input type="file" accept=".csv" id="csv-input" style="display:none" onchange="importCsv(event)" />
+    </label>
+    <button class="btn-success" onclick="openWalkinModal()">+ Add Walk-in</button>
+    <button class="btn-ghost" onclick="openTemplateModal()">✏ Edit Template</button>
+    <button class="btn-primary" onclick="openSendAllModal()">✉ Send All Cards</button>
+  </div>
+
+  <div class="filter-tabs">
+    <button class="filter-tab active" data-filter="all" onclick="setFilter('all', this)">All</button>
+    <button class="filter-tab" data-filter="assigned" onclick="setFilter('assigned', this)">Assigned</button>
+    <button class="filter-tab" data-filter="checked_in" onclick="setFilter('checked_in', this)">Checked In</button>
+    <button class="filter-tab" data-filter="walkin" onclick="setFilter('walkin', this)">Walk-ins</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Email</th>
+        <th>Card</th>
+        <th>Status</th>
+        <th>Source</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="player-tbody"></tbody>
+  </table>
+</main>
+
+<!-- Walk-in modal -->
+<div class="modal-backdrop" id="walkin-modal">
+  <div class="modal">
+    <h2>Add Walk-in</h2>
+    <div class="form-group">
+      <label>Name <span style="color:#dc2626">*</span></label>
+      <input type="text" id="walkin-name" placeholder="Full name" />
+    </div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="walkin-email" placeholder="Optional" />
+      <p class="form-hint">Can be added or edited later.</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeWalkinModal()">Cancel</button>
+      <button class="btn-success" onclick="addWalkin()">Assign Card</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="template-modal">
+  <div class="modal" style="max-width:760px;width:95vw">
+    <h2>Email Template</h2>
+    <p class="hint">Use <code>{firstName}</code> anywhere — it's replaced with the player's first name when sending.</p>
+
+    <div class="form-group">
+      <label>Subject</label>
+      <input type="text" id="tmpl-subject" style="width:100%" />
+    </div>
+
+    <div class="mode-tabs">
+      <button class="filter-tab active" id="tmpl-tab-plain" onclick="setTmplMode('plain')">Plain Text</button>
+      <button class="filter-tab" id="tmpl-tab-html" onclick="setTmplMode('html')">HTML</button>
+    </div>
+
+    <!-- Plain text mode -->
+    <div id="tmpl-plain-section" class="template-editor">
+      <div class="template-editor-full form-group" style="margin:0">
+        <label>Body</label>
+        <textarea class="template-textarea" id="tmpl-body" rows="11" oninput="updatePlainPreview()"></textarea>
+      </div>
+      <div class="template-editor-full">
+        <label style="font-size:0.8rem;font-weight:500;color:#374151;display:block;margin-bottom:0.35rem">Preview <span style="font-weight:400;color:#9ca3af">(as seen by "Alex")</span></label>
+        <div class="preview-plain" id="tmpl-plain-preview"></div>
+      </div>
+    </div>
+
+    <!-- HTML mode -->
+    <div id="tmpl-html-section" class="template-editor" style="display:none">
+      <div class="form-group" style="margin:0">
+        <label>HTML Body</label>
+        <textarea class="template-textarea" id="tmpl-htmlbody" rows="14" oninput="updateHtmlPreview()"></textarea>
+      </div>
+      <div>
+        <label style="font-size:0.8rem;font-weight:500;color:#374151;display:block;margin-bottom:0.35rem">Preview <span style="font-weight:400;color:#9ca3af">(as seen by "Alex")</span></label>
+        <iframe class="preview-frame" id="tmpl-html-preview" sandbox="allow-same-origin"></iframe>
+      </div>
+    </div>
+
+    <div class="modal-actions" style="margin-top:1.25rem">
+      <button class="btn-ghost" onclick="closeTemplateModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveTemplate()">Save Template</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="sendall-modal">
+  <div class="modal" style="max-width:520px">
+    <h2>Send All Cards</h2>
+    <p id="sendall-count" style="font-size:0.875rem;color:#374151;margin-bottom:0.25rem"></p>
+    <div class="send-list" id="sendall-list"></div>
+    <div class="form-group">
+      <label>Type <strong>YES</strong> to confirm</label>
+      <input type="text" id="sendall-confirm" placeholder="YES" autocomplete="off" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-ghost" onclick="closeSendAllModal()">Cancel</button>
+      <button class="btn-primary" id="sendall-submit" onclick="confirmSendAll()">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let players = [];
+  let currentFilter = 'all';
+
+  async function fetchStats() {
+    const res = await fetch('/api/stats');
+    const s = await res.json();
+    document.getElementById('stat-assigned').textContent = s.assigned;
+    document.getElementById('stat-checkedin').textContent = s.checkedIn;
+    document.getElementById('stat-sent').textContent = s.sent;
+    document.getElementById('stat-remaining').textContent = s.remaining;
+    document.getElementById('stat-total').textContent = s.totalCards;
+  }
+
+  async function fetchPlayers() {
+    const res = await fetch('/api/players');
+    players = await res.json();
+    renderTable();
+  }
+
+  async function refresh() {
+    await Promise.all([fetchStats(), fetchPlayers()]);
+  }
+
+  function setFilter(filter, el) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    renderTable();
+  }
+
+  function renderTable() {
+    const query = document.getElementById('search').value.toLowerCase().trim();
+    const tbody = document.getElementById('player-tbody');
+
+    let visible = players.filter(p => {
+      if (currentFilter === 'assigned' && p.status !== 'assigned') return false;
+      if (currentFilter === 'checked_in' && p.status !== 'checked_in') return false;
+      if (currentFilter === 'walkin' && p.source !== 'walkin') return false;
+      if (query) {
+        const haystack = `${p.name} ${p.email || ''}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+
+    if (visible.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state">No players found<p>Import a CSV or add a walk-in to get started.</p></div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = visible.map(p => `
+      <tr id="row-${p.id}">
+        <td>
+          <span class="display-name">${esc(p.name)}</span>
+          <span class="inline-edit" id="edit-${p.id}">
+            <input type="text" value="${esc(p.name)}" id="edit-name-${p.id}" />
+            <input type="email" value="${esc(p.email || '')}" placeholder="email" id="edit-email-${p.id}" style="width:170px" />
+            <button class="btn-success btn-small" onclick="saveEdit('${p.id}')">Save</button>
+            <button class="btn-ghost btn-small" onclick="cancelEdit('${p.id}', '${esc(p.name)}', '${esc(p.email || '')}')">✕</button>
+          </span>
+        </td>
+        <td class="display-email-${p.id}">${p.email ? esc(p.email) : '<span style="color:#bbb">—</span>'}</td>
+        <td><a class="card-link" href="/cards/${p.card}" target="_blank">${p.card}</a></td>
+        <td><span class="badge badge-${p.status}">${p.status === 'checked_in' ? 'Checked In' : 'Assigned'}</span></td>
+        <td><span class="badge badge-${p.source}">${p.source === 'walkin' ? 'Walk-in' : p.source === 'csv' ? 'CSV' : 'Invite'}</span></td>
+        <td>
+          <div class="td-actions display-actions-${p.id}">
+            ${p.status === 'assigned' ? `<button class="btn-success btn-small" onclick="checkIn('${p.id}')">Check In</button>` : ''}
+            ${p.email && !p.emailSentAt ? `<button class="btn-primary btn-small" onclick="sendOne('${p.id}', '${esc(p.name)}')">✉ Send</button>` : ''}
+            ${p.emailSentAt ? `<span class="badge badge-sent">Sent</span>` : ''}
+            <button class="btn-ghost btn-small" onclick="startEdit('${p.id}')">Edit</button>
+            <button class="btn-danger btn-small" onclick="removePlayer('${p.id}', '${esc(p.name)}')">Remove</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  function esc(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  async function checkIn(id) {
+    await fetch(`/api/players/${id}/checkin`, { method: 'PATCH' });
+    showToast('Checked in!', 'success');
+    refresh();
+  }
+
+  function startEdit(id) {
+    document.getElementById(`edit-${id}`).style.display = 'flex';
+    document.querySelector(`#row-${id} .display-name`).style.display = 'none';
+    document.querySelector(`.display-actions-${id}`).style.display = 'none';
+  }
+
+  function cancelEdit(id) {
+    document.getElementById(`edit-${id}`).style.display = 'none';
+    document.querySelector(`#row-${id} .display-name`).style.display = '';
+    document.querySelector(`.display-actions-${id}`).style.display = 'flex';
+  }
+
+  async function saveEdit(id) {
+    const name = document.getElementById(`edit-name-${id}`).value.trim();
+    const email = document.getElementById(`edit-email-${id}`).value.trim();
+    if (!name) { showToast('Name cannot be empty', 'error'); return; }
+    await fetch(`/api/players/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email }),
+    });
+    showToast('Saved', 'success');
+    refresh();
+  }
+
+  async function removePlayer(id, name) {
+    if (!confirm(`Remove ${name} and free their card?`)) return;
+    await fetch(`/api/players/${id}`, { method: 'DELETE' });
+    showToast('Player removed', 'info');
+    refresh();
+  }
+
+  async function importCsv(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    event.target.value = '';
+
+    const form = new FormData();
+    form.append('csv', file);
+
+    const res = await fetch('/api/import-csv', { method: 'POST', body: form });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Import failed', 'error');
+      return;
+    }
+
+    showToast(`Imported ${data.added} player(s)${data.skipped ? `, ${data.skipped} already existed` : ''}`, 'success');
+    refresh();
+  }
+
+  function openWalkinModal() {
+    document.getElementById('walkin-name').value = '';
+    document.getElementById('walkin-email').value = '';
+    document.getElementById('walkin-modal').classList.add('open');
+    setTimeout(() => document.getElementById('walkin-name').focus(), 50);
+  }
+
+  function closeWalkinModal() {
+    document.getElementById('walkin-modal').classList.remove('open');
+  }
+
+  document.getElementById('walkin-modal').addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeWalkinModal();
+    if (e.key === 'Enter') addWalkin();
+  });
+
+  async function addWalkin() {
+    const name = document.getElementById('walkin-name').value.trim();
+    const email = document.getElementById('walkin-email').value.trim();
+    if (!name) { showToast('Name is required', 'error'); return; }
+
+    const res = await fetch('/api/players', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Could not add player', 'error');
+      return;
+    }
+
+    closeWalkinModal();
+    showToast(`${data.name} assigned card ${data.card}`, 'success');
+    refresh();
+  }
+
+  // ── Template editor ──────────────────────────────────────────────────────────
+
+  let tmplMode = 'plain';
+
+  function setTmplMode(mode) {
+    tmplMode = mode;
+    document.getElementById('tmpl-plain-section').style.display = mode === 'plain' ? 'grid' : 'none';
+    document.getElementById('tmpl-html-section').style.display  = mode === 'html'  ? 'grid' : 'none';
+    document.getElementById('tmpl-tab-plain').classList.toggle('active', mode === 'plain');
+    document.getElementById('tmpl-tab-html').classList.toggle('active',  mode === 'html');
+  }
+
+  function substitute(str) {
+    return (str || '').replace(/\{firstName\}/g, 'Alex');
+  }
+
+  function updatePlainPreview() {
+    document.getElementById('tmpl-plain-preview').textContent = substitute(document.getElementById('tmpl-body').value);
+  }
+
+  function updateHtmlPreview() {
+    const frame = document.getElementById('tmpl-html-preview');
+    frame.srcdoc = substitute(document.getElementById('tmpl-htmlbody').value);
+  }
+
+  async function openTemplateModal() {
+    const res = await fetch('/api/template');
+    const t = await res.json();
+    if (!res.ok) { showToast(t.error || 'Could not load template', 'error'); return; }
+
+    document.getElementById('tmpl-subject').value = t.subject || '';
+    document.getElementById('tmpl-body').value = t.body || '';
+    document.getElementById('tmpl-htmlbody').value = t.htmlBody || '';
+
+    const hasHtml = !!(t.htmlBody && t.htmlBody.trim());
+    setTmplMode(hasHtml ? 'html' : 'plain');
+    updatePlainPreview();
+    if (hasHtml) updateHtmlPreview();
+
+    document.getElementById('template-modal').classList.add('open');
+  }
+
+  function closeTemplateModal() {
+    document.getElementById('template-modal').classList.remove('open');
+  }
+
+  document.getElementById('template-modal').addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeTemplateModal();
+  });
+
+  async function saveTemplate() {
+    const subject = document.getElementById('tmpl-subject').value.trim();
+    const body = document.getElementById('tmpl-body').value;
+    const htmlBody = document.getElementById('tmpl-htmlbody').value.trim() || null;
+
+    if (!subject) { showToast('Subject is required', 'error'); return; }
+    const activeBody = tmplMode === 'html' ? htmlBody : body;
+    if (!activeBody) { showToast('Body is required', 'error'); return; }
+
+    const payload = tmplMode === 'html'
+      ? { subject, body: '', htmlBody }
+      : { subject, body, htmlBody: null };
+
+    const res = await fetch('/api/template', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Save failed', 'error'); return; }
+
+    closeTemplateModal();
+    showToast('Template saved', 'success');
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  async function sendOne(id, name) {
+    if (!confirm(`Send card to ${name}?`)) return;
+    const res = await fetch(`/api/players/${id}/send`, { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Failed to send', 'error'); return; }
+    showToast(`Card sent to ${name}`, 'success');
+    refresh();
+  }
+
+  let sendAllPending = [];
+
+  async function openSendAllModal() {
+    const res = await fetch('/api/send-all', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) });
+    const data = await res.json();
+    if (!res.ok) { showToast(data.error || 'Could not load recipient list', 'error'); return; }
+
+    sendAllPending = data.pending;
+    const count = sendAllPending.length;
+
+    document.getElementById('sendall-count').textContent =
+      count === 0 ? 'Everyone has already been sent a card.' : `Sending to ${count} player${count !== 1 ? 's' : ''}:`;
+
+    document.getElementById('sendall-list').innerHTML = sendAllPending.map(p => `
+      <div class="send-list-row">
+        <span class="send-list-name">${esc(p.name)}</span>
+        <span class="send-list-email">${esc(p.email)}</span>
+      </div>
+    `).join('') || '<div class="send-list-row"><span style="color:#9ca3af">No pending recipients.</span></div>';
+
+    document.getElementById('sendall-confirm').value = '';
+    document.getElementById('sendall-submit').disabled = count === 0;
+    document.getElementById('sendall-modal').classList.add('open');
+    if (count > 0) setTimeout(() => document.getElementById('sendall-confirm').focus(), 50);
+  }
+
+  function closeSendAllModal() {
+    document.getElementById('sendall-modal').classList.remove('open');
+  }
+
+  document.getElementById('sendall-modal').addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeSendAllModal();
+  });
+
+  async function confirmSendAll() {
+    const input = document.getElementById('sendall-confirm').value.trim();
+    if (input !== 'YES') { showToast('Type YES to confirm', 'error'); return; }
+    if (sendAllPending.length === 0) { closeSendAllModal(); return; }
+
+    const btn = document.getElementById('sendall-submit');
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+
+    const res = await fetch('/api/send-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirmed: true }),
+    });
+    const data = await res.json();
+
+    closeSendAllModal();
+    btn.disabled = false;
+    btn.textContent = 'Send';
+
+    if (!res.ok) { showToast(data.error || 'Send failed', 'error'); return; }
+
+    const ok = data.results.filter(r => r.ok).length;
+    const failed = data.results.filter(r => !r.ok).length;
+    showToast(`${ok} sent${failed ? `, ${failed} failed` : ''}`, failed ? 'error' : 'success');
+    refresh();
+  }
+
+  function showToast(msg, type = 'info') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = `toast ${type} show`;
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  refresh();
+</script>
+</body>
+</html>
